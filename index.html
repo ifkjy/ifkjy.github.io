@@ -272,7 +272,7 @@ function periodsOf(c, k) {
   return out;
 }
 function openSheet(title, cur, chg, desc, data, k, extra) {
-  CUR = {data};
+  CUR = {data, ov: OVERLAY[k], name: DEF[k] ? DEF[k].t : title};
   $("s_t").textContent = title; $("s_v").textContent = cur || ""; $("s_c").innerHTML = chg || "";
   $("s_d").textContent = desc || ""; $("s_d").style.display = desc ? "" : "none"; $("s_e").innerHTML = extra || "";
   const ps = data ? periodsOf(data, k) : [];
@@ -297,23 +297,55 @@ function draw(p) {
   const lab = i => { const s = String(pts[i][0]); return p === "d" ? s : s.length > 7 ? s.slice(2).replace(/-/g, ".") : s.replace("-", "."); };
   [0, Math.floor((pts.length - 1) / 2), pts.length - 1].forEach((i, j) => g += `<text x="${X(i)}" y="${H - 6}" font-size="12" fill="#888" text-anchor="${["start", "middle", "end"][j]}">${lab(i)}</text>`);
   const line = pts.map((q, i) => `${X(i).toFixed(1)},${Y(q[1]).toFixed(1)}`).join(" ");
+  // 겹쳐 그릴 선(예: 신용잔고 + 코스피·코스닥): 날짜를 맞추고, 선마다 자기 높낮이로 그림
+  const ov = p !== "d" && CUR.ov ? CUR.ov.map(o => ({...o, v: align(pts, o.key)})).filter(o => o.v.some(x => x != null)) : [];
+  const mainCol = ov.length ? "#0b1c45" : col;
+  let ovSvg = "";
+  ov.forEach(o => { const vv = o.v.filter(x => x != null), a = Math.min(...vv), b = Math.max(...vv), pd = (b - a) * .08 || 1;
+    o.Y = y => T + (b + pd - y) / (b - a + 2 * pd) * (H - T - B);
+    ovSvg += `<polyline points="${o.v.map((y, i) => y == null ? "" : `${X(i).toFixed(1)},${o.Y(y).toFixed(1)}`).join(" ")}" fill="none" stroke="${o.col}" stroke-width="1.8" opacity=".85"/>`; });
+  const tipH = 40 + ov.length * 18;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.innerHTML = g + `<polygon points="${X(0)},${H - B} ${line} ${X(pts.length - 1)},${H - B}" fill="${col}" opacity=".08"/><polyline points="${line}" fill="none" stroke="${col}" stroke-width="2"/>` +
-    `<line id="hx" y1="${T}" y2="${H - B}" stroke="#999" stroke-dasharray="3 3" visibility="hidden"/><circle id="hc" r="4" fill="${col}" visibility="hidden"/>` +
-    `<g id="hb" visibility="hidden"><rect id="hr" rx="6" height="40" fill="#0b1c45" opacity=".92"/><text id="ht1" font-size="12" fill="#c6d2ea"/><text id="ht2" font-size="15" font-weight="bold" fill="#fff"/></g>`;
+  svg.innerHTML = g + (ov.length ? "" : `<polygon points="${X(0)},${H - B} ${line} ${X(pts.length - 1)},${H - B}" fill="${col}" opacity=".08"/>`) + ovSvg +
+    `<polyline points="${line}" fill="none" stroke="${mainCol}" stroke-width="${ov.length ? 2.6 : 2}"/>` +
+    `<line id="hx" y1="${T}" y2="${H - B}" stroke="#999" stroke-dasharray="3 3" visibility="hidden"/><circle id="hc" r="4" fill="${mainCol}" visibility="hidden"/>` +
+    `<g id="hb" visibility="hidden"><rect id="hr" rx="6" height="${tipH}" fill="#0b1c45" opacity=".92"/><text id="ht1" font-size="12" fill="#c6d2ea"/><text id="ht2" font-size="15" font-weight="bold" fill="#fff"/>` +
+    ov.map((o, j) => `<text id="ho${j}" font-size="13" font-weight="bold" fill="${o.light}"/>`).join("") + `</g>`;
   const ch = v[v.length - 1] - v[0];
-  $("s_r").innerHTML = `${lab(0)} ~ ${lab(pts.length - 1)} · 이 기간 <b class="${cls(ch)}">${ch > 0 ? "+" : ""}${f(ch, nd)}${v[0] ? ` (${pct(ch / Math.abs(v[0]) * 100)})` : ""}</b> · 최고 ${f(Math.max(...v), nd)} · 최저 ${f(Math.min(...v), nd)}`;
+  const legend = ov.length ? `<div style="margin-bottom:4px"><b style="color:${mainCol}">━ ${CUR.name}</b>` +
+    ov.map(o => ` &nbsp;<b style="color:${o.col}">━ ${o.n}</b>`).join("") + ` <span style="color:#888">(선마다 눈금이 달라 모양만 비교, 오른쪽 숫자는 ${CUR.name})</span></div>` : "";
+  const corr = ov.map(o => { const r = corrOf(v, o.v); return r == null ? "" : `${o.n}${o.pp} 함께 움직인 정도 <b>${r.toFixed(2)}</b>`; }).filter(Boolean).join(" · ");
+  $("s_r").innerHTML = legend + `${lab(0)} ~ ${lab(pts.length - 1)} · 이 기간 <b class="${cls(ch)}">${ch > 0 ? "+" : ""}${f(ch, nd)}${v[0] ? ` (${pct(ch / Math.abs(v[0]) * 100)})` : ""}</b> · 최고 ${f(Math.max(...v), nd)} · 최저 ${f(Math.min(...v), nd)}` +
+    (corr ? `<br>${corr} <span style="color:#888">(1에 가까울수록 같은 방향)</span>` : "");
   svg.onpointermove = svg.onpointerdown = e => {
     const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
     const i = Math.max(0, Math.min(pts.length - 1, Math.round((x - L) / (W - L - R) * (pts.length - 1))));
-    const px = X(i), py = Y(pts[i][1]), bw = 104, bx = Math.min(Math.max(px - bw / 2, L), W - R - bw);
+    const px = X(i), py = Y(pts[i][1]), bw = ov.length ? 150 : 104, bx = Math.min(Math.max(px - bw / 2, L), W - R - bw);
     $("hx").setAttribute("x1", px); $("hx").setAttribute("x2", px); $("hc").setAttribute("cx", px); $("hc").setAttribute("cy", py);
-    $("ht1").textContent = lab(i); $("ht2").textContent = f(pts[i][1], nd);
+    $("ht1").textContent = lab(i); $("ht2").textContent = (ov.length ? CUR.name + " " : "") + f(pts[i][1], nd);
     $("hr").setAttribute("x", bx); $("hr").setAttribute("y", T); $("hr").setAttribute("width", bw);
     $("ht1").setAttribute("x", bx + 8); $("ht1").setAttribute("y", T + 15); $("ht2").setAttribute("x", bx + 8); $("ht2").setAttribute("y", T + 33);
+    ov.forEach((o, j) => { const t = $("ho" + j); t.textContent = `${o.n} ${o.v[i] == null ? "-" : f(o.v[i])}`; t.setAttribute("x", bx + 8); t.setAttribute("y", T + 52 + j * 18); });
     ["hx", "hc", "hb"].forEach(id => $(id).setAttribute("visibility", "visible"));
   };
 }
+function align(pts, key) {   // pts 날짜마다, key 지표의 그날(없으면 직전) 값. 일별을 먼저, 없으면 주별
+  const c = CH[key] || {}, m = {};
+  (c.y || []).forEach(q => m[q[0]] = q[1]); (c.m || []).forEach(q => m[q[0]] = q[1]);
+  const ds = Object.keys(m).sort(), t = d => new Date(d).getTime(); let j = -1;
+  return pts.map(q => { while (j + 1 < ds.length && ds[j + 1] <= q[0]) j++;
+    if (j < 0) return null;
+    if (ds[j] === q[0] || j + 1 >= ds.length) return m[ds[j]];
+    const a = ds[j], b = ds[j + 1], w = (t(q[0]) - t(a)) / (t(b) - t(a));     // 주별 자료 사이는 곧게 이어 줌
+    return m[a] + (m[b] - m[a]) * w; });
+}
+function corrOf(a, b) {
+  const idx = a.map((_, i) => i).filter(i => b[i] != null); if (idx.length < 10) return null;
+  const ma = idx.reduce((s, i) => s + a[i], 0) / idx.length, mb = idx.reduce((s, i) => s + b[i], 0) / idx.length;
+  let sab = 0, saa = 0, sbb = 0; idx.forEach(i => { const x = a[i] - ma, y = b[i] - mb; sab += x * y; saa += x * x; sbb += y * y; });
+  return saa && sbb ? sab / Math.sqrt(saa * sbb) : null;
+}
+const OVERLAY = {credit: [{key: "kospi", n: "코스피", pp: "와", col: "#d6283b", light: "#ff8f9b"}, {key: "kosdaq", n: "코스닥", pp: "과", col: "#2a9d8f", light: "#7fe0d3"}]};
 const close = () => $("sheet").classList.remove("on");
 $("s_tabs").onclick = e => { if (e.target.dataset.p) draw(e.target.dataset.p); };
 $("s_x").onclick = close;
