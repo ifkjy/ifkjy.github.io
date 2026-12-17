@@ -140,6 +140,12 @@ table.t3t tr[data-t3d]{cursor:pointer} table.t3t tr[data-t3d]:hover td{backgroun
 table.sched{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
 table.sched td{border:1px solid var(--line);padding:7px 9px;vertical-align:top}
 table.sched td:first-child{font-weight:bold;width:40%}
+.guide{font-size:14px;line-height:1.6;color:#222}
+.guide .gh{font-weight:bold;font-size:16px;color:var(--navy);border-left:4px solid var(--gold);padding-left:8px;margin:16px 0 6px}
+.guide p{margin:8px 0} .guide ul{margin:6px 0;padding-left:20px} .guide li{margin:4px 0}
+.guide .desc{margin-top:0;font-size:15px}
+table.sched.gt td:first-child{width:auto;white-space:nowrap}
+table.sched.gt tr:first-child td{background:#f2f4f8;font-weight:bold}
 </style>
 </head>
 <body>
@@ -348,7 +354,7 @@ function periodsOf(c, k) {
   return out;
 }
 function openSheet(title, cur, chg, desc, data, k, extra) {
-  CUR = {data, ov: OVERLAY[k], name: DEF[k] ? DEF[k].t : title, yoy: !!(DEF[k] && DEF[k].yoy)};
+  CUR = {k, data, ov: OVERLAY[k], name: DEF[k] ? DEF[k].t : title, yoy: !!(DEF[k] && DEF[k].yoy)};
   $("s_t").textContent = title; $("s_v").textContent = cur || ""; $("s_c").innerHTML = chg || "";
   $("s_d").textContent = desc || ""; $("s_d").style.display = desc ? "" : "none"; $("s_e").innerHTML = extra || "";
   const ps = data ? periodsOf(data, k) : [];
@@ -380,9 +386,26 @@ function draw(p) {
   ov.forEach(o => { const vv = o.v.filter(x => x != null), a = Math.min(...vv), b = Math.max(...vv), pd = (b - a) * .08 || 1;
     o.Y = y => T + (b + pd - y) / (b - a + 2 * pd) * (H - T - B);
     ovSvg += `<polyline points="${o.v.map((y, i) => y == null ? "" : `${X(i).toFixed(1)},${o.Y(y).toFixed(1)}`).join(" ")}" fill="none" stroke="${o.col}" stroke-width="1.8" opacity=".85"/>`; });
+  // 선행지수: 달마다 국면(회복·확장·둔화·침체)을 색 띠로, 100 기준선
+  let bands = "", phaseLeg = "";
+  if (CUR.k === "cli") {
+    const PC = {회복: "#2a9d8f", 확장: "#d6283b", 둔화: "#e0a100", 침체: "#1f5fd1"};
+    const phs = pts.map((q, i) => i === 0 ? null : (q[1] >= 100 ? (q[1] >= pts[i - 1][1] ? "확장" : "둔화") : (q[1] >= pts[i - 1][1] ? "회복" : "침체")));
+    const w = (W - L - R) / Math.max(1, pts.length - 1);
+    let i = 1;
+    while (i < pts.length) { let j = i; while (j + 1 < pts.length && phs[j + 1] === phs[i]) j++;
+      const x0 = Math.max(L, X(i) - w / 2), x1 = Math.min(W - R, X(j) + w / 2);
+      bands += `<rect x="${x0}" y="${T}" width="${x1 - x0}" height="${H - T - B}" fill="${PC[phs[i]]}" opacity=".13"/>`;
+      if (x1 - x0 > 26) bands += `<text x="${(x0 + x1) / 2}" y="${T + 14}" font-size="11" font-weight="bold" text-anchor="middle" fill="${PC[phs[i]]}">${phs[i]}</text>`;
+      i = j + 1; }
+    if (lo < 100 && hi > 100) bands += `<line x1="${L}" x2="${W - R}" y1="${Y(100)}" y2="${Y(100)}" stroke="#555" stroke-dasharray="5 4"/><text x="${L + 4}" y="${Y(100) - 4}" font-size="11" fill="#555">100 기준선</text>`;
+    const nowPh = phs[phs.length - 1];
+    phaseLeg = `<div style="margin-bottom:4px">${Object.entries(PC).map(([n, c]) => `<span style="display:inline-block;width:10px;height:10px;background:${c};opacity:.5;margin:0 3px 0 8px"></span>${n}`).join("")}` +
+      ` · 지금 <b style="color:${PC[nowPh]}">${nowPh}</b> 국면 <span style="color:#888">(100 위·아래 × 전달보다 오름·내림)</span></div>`;
+  }
   const tipH = 40 + ov.length * 18;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.innerHTML = g + (ov.length ? "" : `<polygon points="${X(0)},${H - B} ${line} ${X(pts.length - 1)},${H - B}" fill="${col}" opacity=".08"/>`) + ovSvg +
+  svg.innerHTML = bands + g + (ov.length ? "" : `<polygon points="${X(0)},${H - B} ${line} ${X(pts.length - 1)},${H - B}" fill="${col}" opacity=".08"/>`) + ovSvg +
     `<polyline points="${line}" fill="none" stroke="${mainCol}" stroke-width="${ov.length ? 2.6 : 2}"/>` +
     `<line id="hx" y1="${T}" y2="${H - B}" stroke="#999" stroke-dasharray="3 3" visibility="hidden"/><circle id="hc" r="4" fill="${mainCol}" visibility="hidden"/>` +
     `<g id="hb" visibility="hidden"><rect id="hr" rx="6" height="${tipH}" fill="#0b1c45" opacity=".92"/><text id="ht1" font-size="12" fill="#c6d2ea"/><text id="ht2" font-size="15" font-weight="bold" fill="#fff"/>` +
@@ -391,7 +414,7 @@ function draw(p) {
   const legend = ov.length ? `<div style="margin-bottom:4px"><b style="color:${mainCol}">━ ${CUR.name}</b>` +
     ov.map(o => ` &nbsp;<b style="color:${o.col}">━ ${o.n}</b>`).join("") + ` <span style="color:#888">(선마다 눈금이 달라 모양만 비교, 오른쪽 숫자는 ${CUR.name})</span></div>` : "";
   const corr = ov.map(o => { const r = corrOf(v, o.v); return r == null ? "" : `${o.n}${o.pp} 함께 움직인 정도 <b>${r.toFixed(2)}</b>`; }).filter(Boolean).join(" · ");
-  $("s_r").innerHTML = legend + `${lab(0)} ~ ${lab(pts.length - 1)} · 이 기간 <b class="${cls(ch)}">${ch > 0 ? "+" : ""}${f(ch, nd)}${CUR.yoy ? "%p" : v[0] ? ` (${pct(ch / Math.abs(v[0]) * 100)})` : ""}</b> · 최고 ${f(Math.max(...v), nd)} · 최저 ${f(Math.min(...v), nd)}` +
+  $("s_r").innerHTML = phaseLeg + legend + `${lab(0)} ~ ${lab(pts.length - 1)} · 이 기간 <b class="${cls(ch)}">${ch > 0 ? "+" : ""}${f(ch, nd)}${CUR.yoy ? "%p" : v[0] ? ` (${pct(ch / Math.abs(v[0]) * 100)})` : ""}</b> · 최고 ${f(Math.max(...v), nd)} · 최저 ${f(Math.min(...v), nd)}` +
     (corr ? `<br>${corr} <span style="color:#888">(1에 가까울수록 같은 방향)</span>` : "");
   svg.onpointermove = svg.onpointerdown = e => {
     const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
@@ -424,6 +447,56 @@ function corrOf(a, b) {
 }
 const IDX_OV = [{key: "kospi", n: "코스피", pp: "와", col: "#d6283b", light: "#ff8f9b"}, {key: "kosdaq", n: "코스닥", pp: "과", col: "#2a9d8f", light: "#7fe0d3"}];
 const OVERLAY = {credit: IDX_OV, deposit: IDX_OV, exports: IDX_OV, semis: IDX_OV, cli: IDX_OV};
+// ---------- 경기 선행지표 → 주가 흐름 읽는 법 (숫자는 자료로 매번 다시 계산) ----------
+function monthly(key) {   // 일별·주별 자료를 달마다 마지막 값으로
+  const c = CH[key] || {}, m = {};
+  [...(c.y || []), ...(c.m || [])].sort((a, b) => a[0] < b[0] ? -1 : 1).forEach(q => m[String(q[0]).slice(0, 7)] = q[1]);
+  return m;
+}
+const addMon = (s, k) => { const t = +s.slice(0, 4) * 12 + +s.slice(5, 7) - 1 + k; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, "0")}`; };
+function leadGuide(k) {
+  const s = (CH[k] && CH[k].y) || [], ks = monthly("kospi"), name = DEF[k].t;
+  if (s.length < 6) return "";
+  const pair = lag => { const a = [], b = []; s.forEach(q => { const v = ks[addMon(q[0], lag)]; if (v != null) { a.push(q[1]); b.push(v); } }); return corrOf(a, b); };
+  const lags = [[-3, "3개월 <b>전</b> 코스피와"], [0, "같은 달 코스피와"], [3, "3개월 <b>뒤</b> 코스피와"], [6, "6개월 <b>뒤</b> 코스피와"]].map(([l, t]) => [l, t, pair(l)]);
+  const fa = [], fb = []; s.forEach(q => { const a = ks[q[0]], b = ks[addMon(q[0], 3)]; if (a && b) { fa.push(q[1]); fb.push(b / a - 1); } });
+  const fwd = corrOf(fa, fb), best = lags.filter(x => x[2] != null).sort((a, b) => b[2] - a[2])[0];
+  const last = s[s.length - 1], prev = s[s.length - 2], up = last[1] >= prev[1], mlab = m => `${m.slice(2, 4)}년 ${+m.slice(5)}월`;
+  // 지금 상태
+  let now = "", P = null;
+  if (k === "cli") {
+    const ph = last[1] >= 100 ? (up ? "확장" : "둔화") : (up ? "회복" : "침체");
+    let n = 1; for (let i = s.length - 2; i > 0 && (s[i][1] >= s[i - 1][1]) === up; i--) n++;
+    now = `지금(${mlab(last[0])}) <b>${f(last[1], 1)}</b>, 100 ${last[1] >= 100 ? "위" : "아래"}에서 ${n}개월째 ${up ? "오름" : "내림"} → <b style="color:var(--navy2)">${ph}</b> 국면`;
+    P = ph;
+  } else {
+    const r12 = s.slice(-12), hi = r12.reduce((a, b) => b[1] > a[1] ? b : a), lo = r12.reduce((a, b) => b[1] < a[1] ? b : a);
+    now = `지금(${mlab(last[0])}) 증가율 <b>${last[1] > 0 ? "+" : ""}${last[1].toFixed(1)}%</b>, 전달보다 ${up ? "올라감" : "내려감"} · 최근 1년 고점 ${mlab(hi[0])} ${hi[1].toFixed(1)}%` +
+      (hi[0] !== last[0] ? ` (고점보다 ${(hi[1] - last[1]).toFixed(1)}%p 아래)` : " (지금이 고점)") + ` · 저점 ${mlab(lo[0])} ${lo[1].toFixed(1)}%`;
+  }
+  const ph = (n, a, b) => `<tr${k === "cli" && P === n ? ' style="background:#fff6d6"' : ""}><td>${n}${k === "cli" && P === n ? " ◀ 지금" : ""}</td><td>${a}</td><td>${b}</td></tr>`;
+  const leadWord = best && best[0] < 0 ? "주가가 이 지표보다 <b>약 3개월 먼저</b> 움직였습니다. 지표가 주가를 예고했다기보다 주가가 지표를 예고한 셈입니다."
+    : best && best[0] > 0 ? "이 지표가 주가보다 <b>먼저</b> 움직였습니다." : "이 지표와 주가가 <b>같은 달</b>에 가장 비슷하게 움직였습니다.";
+  return `<div class="guide">
+  <div class="gh">지금 상태</div><div class="desc">${now}</div>
+  <div class="gh">선행지표로 주가 흐름을 읽는 법</div>
+  <p><b>① 수준보다 방향과 꺾이는 시점</b><br>숫자 자체보다 오르는지 내리는지, 방향이 바뀌는 때가 중요합니다. 보통 2~3개월 같은 방향이 이어지면 "꺾였다"고 봅니다.</p>
+  <p><b>② 네 국면으로 나누기</b> (선행지수 순환변동치 100 기준)</p>
+  <table class="sched gt"><tr><td>국면</td><td>선행지수</td><td>흔히 보는 주가 흐름</td></tr>
+   ${ph("회복", "100 아래에서 오름", "주가가 가장 좋았던 경우가 많음")}${ph("확장", "100 위에서 오름", "오르지만 오름 폭은 줄어듦")}
+   ${ph("둔화", "100 위에서 내림", "조심하는 구간, 주가 고점이 자주 나옴")}${ph("침체", "100 아래에서 내림", "주가 바닥은 보통 이 국면 끝에 나옴")}</table>
+  <p><b>③ 수출 증가율의 고점과 저점</b><br>수출 증가율은 클수록 좋은 게 아니라 <b>꺾이는지</b>가 신호입니다. 증가율이 고점을 찍고 내려오기 시작하면 코스피도 고점 근처인 경우가 많고, 저점을 지나 올라오면 바닥 근처인 경우가 많습니다.</p>
+  <p><b>④ 여러 지표 함께 보기</b><br>하나만 보지 말고 장단기 금리차, 신용잔고, 환율과 함께 봅니다. 여러 지표가 같은 방향을 가리킬 때 더 믿을 만합니다.</p>
+  <div class="gh">이 자료로 확인한 코스피와의 관계 (${name}, 최근 ${s.length}개월)</div>
+  <table class="sched gt"><tr><td>비교</td><td>함께 움직인 정도</td></tr>${lags.map(([l, t, r]) => `<tr${best && l === best[0] ? ' style="background:#fff6d6"' : ""}><td>${t}</td><td><b>${r == null ? "-" : r.toFixed(2)}</b></td></tr>`).join("")}</table>
+  <p>${leadWord}${fwd != null ? ` 또 지표가 높았던 달 뒤 3개월 코스피 등락률과의 관계는 <b>${fwd.toFixed(2)}</b>${fwd < -0.2 ? '로, 지표가 가장 좋을 때가 주가로는 늦은 때인 경우가 많았습니다.' : fwd > 0.2 ? '로, 지표가 좋을 때 뒤이어 주가도 오른 경우가 많았습니다.' : '로, 뚜렷한 관계는 없었습니다.'}` : ""}</p>
+  <div class="gh">주의할 점</div>
+  <ul><li><b>코스피가 선행지수 계산에 들어 있습니다.</b> 통계청 선행지수를 만드는 지표 가운데 하나가 코스피라서, 둘이 비슷하게 움직이는 것은 일부 당연합니다.</li>
+   <li><b>발표가 늦습니다.</b> 선행지수는 약 한 달 반 뒤에, 수출은 다음 달에 나오고, 나중에 숫자가 고쳐지기도 합니다.</li>
+   <li><b>기간이 짧습니다.</b> 위 숫자는 최근 ${s.length}개월만으로 계산해 우연일 수 있습니다. 자료가 쌓이면 자동으로 다시 계산됩니다.</li>
+   <li>그래서 "다음 달 주가 맞히기"보다 <b>지금이 경기 흐름의 어디쯤인지</b> 짚는 데 쓰는 편이 현실적입니다.</li></ul>
+  <p style="color:#888">일반적인 분석 방법을 정리한 것이며, 매수·매도를 권하지 않습니다.</p></div>`;
+}
 const close = () => $("sheet").classList.remove("on");
 $("s_tabs").onclick = e => { if (e.target.dataset.p) draw(e.target.dataset.p); };
 $("s_x").onclick = close;
@@ -450,7 +523,8 @@ document.addEventListener("click", e => {
     let chg = F.c; if (DEF[k].yoy && x && x.d != null && !isNaN(x.d)) chg = `<span class="${cls(x.d)}">전달보다 ${x.d > 0 ? "+" : ""}${x.d.toFixed(1)}%p</span>`;
     if (k === "cli" && x) chg = `<span class="${cls(x.d)}">${arrow(x.d)} ${Math.abs(x.d).toFixed(1)}</span>`;
     if (DEF[k].g === DEF.kospi.g || ["kospi", "kosdaq", "sox"].includes(k)) chg = x ? `<span class="${cls(x.r)}">${arrow(x.r)} ${f(Math.abs(x.d))} (${pct(x.r)})</span>` : "";
-    return openSheet(DEF[k].t + (DEF[k].u ? ` (${DEF[k].u})` : ""), F.v, chg, DEF[k].desc, CH[k] || {}, k); }
+    return openSheet(DEF[k].t + (DEF[k].u ? ` (${DEF[k].u})` : ""), F.v, chg, DEF[k].desc, CH[k] || {}, k,
+      ["exports", "semis", "cli"].includes(k) ? leadGuide(k) : ""); }
   if (e.target.closest("#inv")) { const a = NOW.inv || {};
     const row = (mk, lab) => a[mk] ? `<tr><td>${lab}</td><td>${["외국인", "기관", "개인"].map(k => `${k} <b class="${cls(a[mk][k])}">${a[mk][k] > 0 ? "+" : ""}${eok(a[mk][k])}</b>`).join(" · ")}</td></tr>` : "";
     return openSheet("투자자 동향 (순매수)", "", "", "", null, null, `<table class="sched">${row("KOSPI", "코스피")}${row("KOSDAQ", "코스닥")}</table><div class="desc">+는 순매수, -는 순매도(억원)입니다. 장중에는 잠정 집계입니다.</div>`); }
