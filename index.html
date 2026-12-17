@@ -55,6 +55,22 @@ body{font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif
 .inv{display:flex;align-items:center;padding:14px 24px;font-size:26px;margin-top:14px}
 .inv .k{font-weight:bold;margin-right:auto}
 .inv span.i{margin-left:34px;color:var(--mute)} .inv span.i b{margin-left:8px;font-size:28px}
+/* 9시 반~10시 top3 평균 */
+.t3{display:grid;grid-template-columns:1.25fr repeat(4,1fr);align-items:center;padding:10px 14px;margin-top:14px;border-color:#c9d6ef;background:#f7f9ff}
+.t3 .k{font-weight:bold;font-size:25px;line-height:1.25;padding-left:8px}
+.t3 .k small{display:block;color:var(--mute);font-size:19px;font-weight:normal}
+.t3 .s{text-align:center;border-left:2px solid var(--line)}
+.t3 .s .h{color:var(--navy2);font-weight:bold;font-size:22px}
+.t3 .s .a{font-size:30px;font-weight:bold;line-height:1.2}
+.t3 .s .b{font-size:20px;color:var(--mute)} .t3 .s .b b{font-size:21px}
+.t3 .empty{grid-column:2/6;text-align:center;color:var(--mute);font-size:23px}
+table.t3t{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.t3t th,table.t3t td{border:1px solid var(--line);padding:5px 4px;text-align:right;white-space:nowrap}
+table.t3t th{background:#f2f4f8;font-weight:bold;text-align:center;white-space:normal}
+table.t3t td:first-child{text-align:left;max-width:96px;overflow:hidden;text-overflow:ellipsis}
+table.t3t tr.sl td{background:#eef2f9;font-weight:bold;text-align:left;color:var(--navy2)}
+table.t3t tr.av td{font-weight:bold;background:#fffaf0}
+table.t3t tr[data-t3d]{cursor:pointer} table.t3t tr[data-t3d]:hover td{background:#f6f8fc}
 /* 지표 칸 */
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
 .tile{background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 16px 8px;position:relative;height:120px}
@@ -94,6 +110,9 @@ body{font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif
 .narrow .inv{font-size:22px;padding:12px 18px}
 .narrow .inv span.i{margin-left:14px} .narrow .inv span.i b{font-size:24px;margin-left:5px}
 .narrow .tiles{grid-template-columns:repeat(3,1fr);gap:12px}
+.narrow .t3{grid-template-columns:repeat(4,1fr);row-gap:6px;padding:10px 8px}
+.narrow .t3 .k{grid-column:1/5;padding-left:10px;font-size:23px} .narrow .t3 .k small{display:inline;margin-left:8px}
+.narrow .t3 .s:nth-child(2){border-left:0} .narrow .t3 .empty{grid-column:1/5}
 .narrow .lead{padding:10px 16px 12px}
 .narrow .lead .lb{font-size:20px}
 .narrow .lead .v{font-size:32px}
@@ -138,6 +157,7 @@ table.sched td:first-child{font-weight:bold;width:40%}
     </div>
     <div class="panel idx" id="idx"></div>
     <div class="panel inv click" id="inv" data-info="inv"></div>
+    <div class="panel t3 click" id="t3"></div>
     <div class="tiles" id="tiles"></div>
     <div class="lead"><div class="t">경기 선행지표</div><div class="g" id="lead"></div></div>
   </div>
@@ -241,6 +261,7 @@ function render() {
     return `<div class="c click" data-k="${k}"><div class="lb">${DEF[k].t}</div><div class="v">${x ? f(x.v) : "-"}</div><div class="r ${x ? cls(x.r) : ""}">${x ? arrow(x.r) + " " + Math.abs(x.r).toFixed(2) + "%" : ""}</div></div>`; }).join("");
   const iv = n.inv && n.inv.KOSPI;
   $("inv").innerHTML = iv ? `<span class="k">코스피 수급</span>` + ["외국인", "기관", "개인"].map(k => `<span class="i">${k}<b class="${cls(iv[k])}">${iv[k] > 0 ? "+" : ""}${eok(iv[k])}</b></span>`).join("") : "";
+  $("t3").innerHTML = t3Panel();
   $("tiles").innerHTML = TILES.map(k => { const F = fmt(k, DEF[k].g(n));
     return `<div class="tile click" data-k="${k}">${spark(series(k))}<div class="lb">${DEF[k].t}</div><div class="v">${F.v}</div><div class="c">${F.c}</div></div>`; }).join("");
   $("lead").innerHTML = ["exports", "semis", "cli"].map(k => { const x = DEF[k].g(n), F = fmt(k, x);
@@ -250,6 +271,61 @@ function render() {
   $("upd").textContent = st === "장중" ? `장중 10분마다 갱신 · 다음 갱신 ${hm(new Date(u.getTime() + 600000))} 무렵` : "평일 오전 9시~오후 3시 40분, 10분마다 갱신";
   fit();
 }
+// ---------- 9시 반~10시 대장주 top3 기록 ----------
+let T3 = null, T3S = {b: "value", date: null};
+const SLOTS = ["09:30", "09:40", "09:50", "10:00"];
+const rr = (a, b) => a && b ? (a / b - 1) * 100 : null;
+const avg = a => { a = a.filter(x => x != null); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; };
+const pc = v => v == null ? "-" : `<b class="${cls(v)}">${pct(v)}</b>`;
+const md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
+const slotLab = s => s.replace(/^0/, "");
+function t3Days() { return T3 && T3.days ? Object.keys(T3.days).filter(d => Object.keys(T3.days[d].slots || {}).length).sort() : []; }
+function t3Avg(sl, b) {
+  const es = sl && sl[b] || [];
+  return {at: avg(es.map(e => rr(e.at, e.prev))), hi: avg(es.map(e => rr(e.hi, e.prev))),
+          up: avg(es.map(e => rr(e.hiAfter, e.at))), cl: avg(es.map(e => rr(e.cl, e.at)))};
+}
+function t3Panel() {
+  const days = t3Days(), td = NOW.updatedAt.slice(0, 10), hm = NOW.updatedAt.slice(11, 16);
+  const head = sub => `<div class="k">9시 반~10시 top3 평균<small>${sub}</small></div>`;
+  if (!days.length) return head("거래대금 기준 대장주 1~3위") + `<div class="empty">평일 오전 9시 30분부터 기록합니다</div>`;
+  const d = days[days.length - 1], D = T3.days[d], live = !D.done;
+  return head(`${d === td ? "오늘" : md(d)} · 그 시각에 샀다면 ${live ? "지금" : "종가"}까지`) + SLOTS.map(s => {
+    const sl = D.slots[s];
+    if (!sl) return `<div class="s"><div class="h">${slotLab(s)}</div><div class="a flat">-</div><div class="b">${live && d === td && hm < s ? "기록 전" : "기록 없음"}</div></div>`;
+    const a = t3Avg(sl, "value");
+    return `<div class="s"><div class="h">${slotLab(s)}</div><div class="a ${cls(a.cl)}">${pct(a.cl) || "-"}</div><div class="b">최고가 ${pc(a.up)}</div></div>`;
+  }).join("");
+}
+function t3Sheet(b, date) {
+  const days = t3Days(); T3S = {b, date: date || days[days.length - 1]};
+  const tabs = `<div class="tabs">${[["value", "거래대금 기준"], ["volume", "거래량 기준"]].map(([k, n]) => `<button data-t3b="${k}" class="${k === b ? "on" : ""}">${n}</button>`).join("")}</div>`;
+  if (!days.length) return openSheet("9시 반~10시 대장주 top3 기록", "", "", "", null, null, tabs.replace(/data-t3b/g, "disabled data-x") +
+    `<div class="desc">평일 오전 9시 30분, 9시 40분, 9시 50분, 10시에 그 순간의 대장주 1~3위를 적어 두고, 그 시각 가격과 당일 고가, 그 뒤 최고가, 종가를 장 마감까지 채웁니다. 첫 기록이 쌓이면 여기에 표가 나옵니다.</div>`);
+  const D = T3.days[T3S.date], live = !D.done, endN = live ? "지금" : "종가";
+  let h = `<div style="font-weight:bold;margin-top:4px">${md(T3S.date)} 기록${live ? " (장중, 값이 계속 바뀜)" : ""}</div>
+    <table class="t3t"><tr><th rowspan="2">종목</th><th colspan="2">전일 종가 대비 상승률</th><th colspan="2">그 시각에 샀다면 수익률</th></tr>
+    <tr><th>그 시각</th><th>당일 고가</th><th>최고가까지</th><th>${endN}까지</th></tr>`;
+  SLOTS.forEach(s => { const sl = D.slots[s]; if (!sl) { h += `<tr class="sl"><td colspan="5">${slotLab(s)} · 기록 없음</td></tr>`; return; }
+    h += `<tr class="sl"><td colspan="5">${slotLab(s)} <span style="font-weight:normal;color:#888">(${sl.at} 순위)</span></td></tr>`;
+    (sl[b] || []).forEach((e, i) => h += `<tr><td>${i + 1}위 ${esc(e.n)}</td><td>${pc(rr(e.at, e.prev))}</td><td>${pc(rr(e.hi, e.prev))}</td><td>${pc(rr(e.hiAfter, e.at))}</td><td>${pc(rr(e.cl, e.at))}</td></tr>`);
+    const a = t3Avg(sl, b);
+    h += `<tr class="av"><td>3종목 평균</td><td>${pc(a.at)}</td><td>${pc(a.hi)}</td><td>${pc(a.up)}</td><td>${pc(a.cl)}</td></tr>`; });
+  h += `</table><div style="font-weight:bold;margin-top:14px">날마다 3종목 평균 수익률 <span style="font-weight:normal;color:#888">(그 시각에 샀다면 종가까지 / 최고가까지 · 날짜를 누르면 그날 기록)</span></div>
+    <table class="t3t"><tr><th>날짜</th>${SLOTS.map(s => `<th>${slotLab(s)}</th>`).join("")}</tr>`;
+  const all = SLOTS.map(() => ({cl: [], up: []}));
+  days.slice().reverse().forEach(d => { const DD = T3.days[d];
+    h += `<tr data-t3d="${d}"><td>${d === T3S.date ? "▶ " : ""}${md(d)}${DD.done ? "" : " (장중)"}</td>` + SLOTS.map((s, j) => { const sl = DD.slots[s]; if (!sl) return "<td>-</td>";
+      const a = t3Avg(sl, b); if (DD.done) { all[j].cl.push(a.cl); all[j].up.push(a.up); }
+      return `<td>${pc(a.cl)}<br><span style="font-size:12px">${pc(a.up)}</span></td>`; }).join("") + `</tr>`; });
+  const n = Math.max(...all.map(x => x.cl.filter(v => v != null).length));
+  if (n) h += `<tr class="av"><td>마감된 ${n}일 평균</td>` + all.map(x => `<td>${pc(avg(x.cl))}<br><span style="font-size:12px">${pc(avg(x.up))}</span></td>`).join("") + `</tr>`;
+  h += `</table>`;
+  openSheet("9시 반~10시 대장주 top3 기록", "", "", "", null, null, tabs + h +
+    `<div class="desc">그 시각 순위의 대장주 1~3위를 그대로 적은 기록입니다. '그 시각'은 그 분이 시작될 때 가격, '최고가까지'는 그 시각 뒤 장 마감까지 가장 비쌌던 값에 팔았다고 친 최댓값이라 실제로는 얻기 어렵습니다. 수수료·세금은 빼지 않았습니다. 지난 기록일 뿐 매수·매도를 권하지 않습니다.</div>`);
+}
+$("s_e").onclick = e => { const bb = e.target.closest("[data-t3b]"), dd = e.target.closest("[data-t3d]");
+  if (bb) t3Sheet(bb.dataset.t3b, T3S.date); else if (dd) t3Sheet(T3S.b, dd.dataset.t3d); };
 function fit() {
   const fr = $("frame"), W = fr.clientWidth, H = fr.clientHeight;
   document.body.classList.toggle("narrow", H / W > 1.35);
@@ -362,6 +438,7 @@ document.addEventListener("click", e => {
      <tr><td>수출 · 반도체 수출 · 선행지수</td><td>한 달 1번. 한국은행·통계청 발표 다음 날 반영</td></tr>
      <tr><td>대장주 고르는 법</td><td>거래대금(또는 거래량) 상위 30종목을 테마로 묶고, 2종목 이상 모인 테마에서 상승률 1위</td></tr></table>
      <div class="desc">컴퓨터가 꺼져 있거나 인터넷이 끊기면 마지막 값에서 멈출 수 있습니다. 맨 위 기준 시각을 확인하세요. 특정 종목의 매수·매도를 권하지 않으며, 투자 판단과 책임은 본인에게 있습니다. 자료: 네이버 증권, 금융투자협회 FreeSIS, 한국은행 ECOS.</div>`); }
+  if (e.target.closest("#t3")) return t3Sheet("value");
   const s = e.target.closest("[data-s]");
   if (s) { const x = NOW[s.dataset.b][+s.dataset.i], L = x.leader, c = CH.stocks && CH.stocks[L.c] || {};
     const meta = `<div class="desc"><b>${+s.dataset.i + 1}위 · ${esc(short(x.theme))}</b> (상위 30 중 ${x.size}종목) · ${L.mk}<br>거래대금 ${eok(L.amt)} · 거래량 ${man(L.vol)} · ${s.dataset.b === "value" ? "거래대금" : "거래량"} ${L.rank}위</div>
@@ -381,7 +458,8 @@ document.addEventListener("click", e => {
 async function load() {
   try {
     const n = await (await fetch("data/now.json?t=" + Date.now(), {cache: "no-store"})).json();
-    if (n.updatedAt !== lastUpd || !CH) { CH = await (await fetch("data/charts.json?t=" + Date.now(), {cache: "no-store"})).json(); lastUpd = n.updatedAt; }
+    if (n.updatedAt !== lastUpd || !CH) { CH = await (await fetch("data/charts.json?t=" + Date.now(), {cache: "no-store"})).json(); lastUpd = n.updatedAt;
+      T3 = await fetch("data/top3.json?t=" + Date.now(), {cache: "no-store"}).then(r => r.ok ? r.json() : null).catch(() => null); }
     NOW = n; render();
   } catch (e) { $("date").textContent = "자료를 불러오지 못했습니다. 잠시 뒤 다시 시도합니다."; }
 }
