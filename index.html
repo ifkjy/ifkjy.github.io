@@ -348,7 +348,7 @@ function periodsOf(c, k) {
   return out;
 }
 function openSheet(title, cur, chg, desc, data, k, extra) {
-  CUR = {data, ov: OVERLAY[k], name: DEF[k] ? DEF[k].t : title};
+  CUR = {data, ov: OVERLAY[k], name: DEF[k] ? DEF[k].t : title, yoy: !!(DEF[k] && DEF[k].yoy)};
   $("s_t").textContent = title; $("s_v").textContent = cur || ""; $("s_c").innerHTML = chg || "";
   $("s_d").textContent = desc || ""; $("s_d").style.display = desc ? "" : "none"; $("s_e").innerHTML = extra || "";
   const ps = data ? periodsOf(data, k) : [];
@@ -391,7 +391,7 @@ function draw(p) {
   const legend = ov.length ? `<div style="margin-bottom:4px"><b style="color:${mainCol}">━ ${CUR.name}</b>` +
     ov.map(o => ` &nbsp;<b style="color:${o.col}">━ ${o.n}</b>`).join("") + ` <span style="color:#888">(선마다 눈금이 달라 모양만 비교, 오른쪽 숫자는 ${CUR.name})</span></div>` : "";
   const corr = ov.map(o => { const r = corrOf(v, o.v); return r == null ? "" : `${o.n}${o.pp} 함께 움직인 정도 <b>${r.toFixed(2)}</b>`; }).filter(Boolean).join(" · ");
-  $("s_r").innerHTML = legend + `${lab(0)} ~ ${lab(pts.length - 1)} · 이 기간 <b class="${cls(ch)}">${ch > 0 ? "+" : ""}${f(ch, nd)}${v[0] ? ` (${pct(ch / Math.abs(v[0]) * 100)})` : ""}</b> · 최고 ${f(Math.max(...v), nd)} · 최저 ${f(Math.min(...v), nd)}` +
+  $("s_r").innerHTML = legend + `${lab(0)} ~ ${lab(pts.length - 1)} · 이 기간 <b class="${cls(ch)}">${ch > 0 ? "+" : ""}${f(ch, nd)}${CUR.yoy ? "%p" : v[0] ? ` (${pct(ch / Math.abs(v[0]) * 100)})` : ""}</b> · 최고 ${f(Math.max(...v), nd)} · 최저 ${f(Math.min(...v), nd)}` +
     (corr ? `<br>${corr} <span style="color:#888">(1에 가까울수록 같은 방향)</span>` : "");
   svg.onpointermove = svg.onpointerdown = e => {
     const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
@@ -409,9 +409,10 @@ function align(pts, key) {   // pts 날짜마다, key 지표의 그날(없으면
   const c = CH[key] || {}, m = {};
   (c.y || []).forEach(q => m[q[0]] = q[1]); (c.m || []).forEach(q => m[q[0]] = q[1]);
   const ds = Object.keys(m).sort(), t = d => new Date(d).getTime(); let j = -1;
-  return pts.map(q => { while (j + 1 < ds.length && ds[j + 1] <= q[0]) j++;
+  return pts.map(q => { const mo = String(q[0]).length === 7, d = mo ? q[0] + "-31" : q[0];   // 월별 자료는 그달 마지막 값
+    while (j + 1 < ds.length && ds[j + 1] <= d) j++;
     if (j < 0) return null;
-    if (ds[j] === q[0] || j + 1 >= ds.length) return m[ds[j]];
+    if (mo || ds[j] === q[0] || j + 1 >= ds.length) return m[ds[j]];
     const a = ds[j], b = ds[j + 1], w = (t(q[0]) - t(a)) / (t(b) - t(a));     // 주별 자료 사이는 곧게 이어 줌
     return m[a] + (m[b] - m[a]) * w; });
 }
@@ -422,7 +423,7 @@ function corrOf(a, b) {
   return saa && sbb ? sab / Math.sqrt(saa * sbb) : null;
 }
 const IDX_OV = [{key: "kospi", n: "코스피", pp: "와", col: "#d6283b", light: "#ff8f9b"}, {key: "kosdaq", n: "코스닥", pp: "과", col: "#2a9d8f", light: "#7fe0d3"}];
-const OVERLAY = {credit: IDX_OV, deposit: IDX_OV};
+const OVERLAY = {credit: IDX_OV, deposit: IDX_OV, exports: IDX_OV, semis: IDX_OV, cli: IDX_OV};
 const close = () => $("sheet").classList.remove("on");
 $("s_tabs").onclick = e => { if (e.target.dataset.p) draw(e.target.dataset.p); };
 $("s_x").onclick = close;
