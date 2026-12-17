@@ -345,7 +345,8 @@ function corrOf(a, b) {
   let sab = 0, saa = 0, sbb = 0; idx.forEach(i => { const x = a[i] - ma, y = b[i] - mb; sab += x * y; saa += x * x; sbb += y * y; });
   return saa && sbb ? sab / Math.sqrt(saa * sbb) : null;
 }
-const OVERLAY = {credit: [{key: "kospi", n: "코스피", pp: "와", col: "#d6283b", light: "#ff8f9b"}, {key: "kosdaq", n: "코스닥", pp: "과", col: "#2a9d8f", light: "#7fe0d3"}]};
+const IDX_OV = [{key: "kospi", n: "코스피", pp: "와", col: "#d6283b", light: "#ff8f9b"}, {key: "kosdaq", n: "코스닥", pp: "과", col: "#2a9d8f", light: "#7fe0d3"}];
+const OVERLAY = {credit: IDX_OV, deposit: IDX_OV};
 const close = () => $("sheet").classList.remove("on");
 $("s_tabs").onclick = e => { if (e.target.dataset.p) draw(e.target.dataset.p); };
 $("s_x").onclick = close;
