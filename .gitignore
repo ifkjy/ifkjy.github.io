@@ -1,0 +1,7 @@
+# 홈페이지에는 화면(index.html)과 자료(data/now.json, data/charts.json)만 올린다
+*.py
+__pycache__/
+*.tmp
+*.log
+data/cache_daily.json
+data/accum.json
