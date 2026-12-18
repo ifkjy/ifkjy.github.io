@@ -280,7 +280,7 @@ function lbox(b) {
 let MKT = "kr";   // 맨 위 대장주 상자: kr 한국, us 미국
 function lboxUS(b) {
   const arr = US && US[b] || [], tag = b === "value" ? '<span class="tag amt">거래대금 기준</span>' : '<span class="tag vol">거래량 기준</span>';
-  if (!arr.length) return tag + '<div class="nm">-</div><div class="pr">매일 아침 미국 장 마감 뒤에 채웁니다</div>';
+  if (!arr.length) return tag + '<div class="nm">-</div><div class="pr">미국 장이 열리면 채웁니다</div>';
   const L = arr[0].leader;
   return tag + `<div class="first click" data-usl="${b}">
       <div class="th">1위 · ${esc(arr[0].theme)}</div>
@@ -291,7 +291,7 @@ function lboxUS(b) {
 function drawLeaders() {
   const u1 = US && US.value && US.value[0];
   $("msw").innerHTML = `<button data-mkt="kr" class="${MKT === "kr" ? "on" : ""}">한국 대장주<small>${NOW.asOfDate ? +NOW.asOfDate.slice(5, 7) + "월 " + +NOW.asOfDate.slice(8) + "일" : ""}</small></button>` +
-    `<button data-mkt="us" class="${MKT === "us" ? "on" : ""}">미국 대장주<small>${US && US.asOf ? "뉴욕 " + usDay() + " 마감" : ""}</small></button>`;
+    `<button data-mkt="us" class="${MKT === "us" ? "on" : ""}">미국 대장주<small>${usWhen()}</small></button>`;
   if (MKT === "us") { $("B_value").innerHTML = lboxUS("value"); $("B_volume").innerHTML = lboxUS("volume"); }
   else { $("B_value").innerHTML = lbox("value"); $("B_volume").innerHTML = lbox("volume"); }
 }
@@ -382,17 +382,20 @@ $("s_e").onclick = e => { const bb = e.target.closest("[data-t3b]"), dd = e.targ
 let US = null;
 const ucls = v => v > 0 ? "dn" : v < 0 ? "up" : "flat";   // 미국식: 상승 파랑, 하락 빨강
 const usd = v => v >= 1e8 ? (v / 1e8).toFixed(1).replace(".0", "") + "억 달러" : Math.round(v / 1e4).toLocaleString("ko-KR") + "만 달러";
+const usLive = () => US && US.status === "장중" && Date.now() - new Date(US.updatedAt) < 40 * 60000;
+const usWhen = () => !US || !US.asOf ? "" : US.status !== "장중" ? `뉴욕 ${usDay()} 마감` :
+  `${usLive() ? "● 장중 " : `뉴욕 ${usDay()} `}${US.updatedAt.slice(11, 16)} 기준`;
 const usDay = () => US && US.asOf ? `${+US.asOf.slice(5, 7)}월 ${+US.asOf.slice(8, 10)}일` : "";
 function usPanel() {
   const head = sub => `<div class="k">미국 대장주<small>${sub}</small></div>`;
   if (!US || !(US.value || []).length) return head("거래대금 기준 1~3위") + `<div class="empty">매일 아침 미국 장 마감 뒤에 채웁니다</div>`;
-  return head(`뉴욕 ${usDay()} 마감 · 거래대금 기준`) + US.value.map((g, i) =>
+  return head(`${usWhen()} · 거래대금 기준`) + US.value.map((g, i) =>
     `<div class="s"><div class="h">${i + 1}위 · ${esc(g.theme)}</div><div class="n">${esc(g.leader.n)}</div><div class="a ${ucls(g.leader.chg)}">${pct(g.leader.chg)}</div></div>`).join("");
 }
 function usSheet(b) {
   const tabs = `<div class="tabs">${[["value", "거래대금 기준"], ["volume", "거래량 기준"]].map(([k, n]) => `<button data-usb="${k}" class="${k === b ? "on" : ""}">${n}</button>`).join("")}</div>`;
   const arr = US && US[b] || [];
-  let h = `<div style="font-weight:bold;margin-top:4px">뉴욕 ${usDay()} 장 마감 기준 <span style="font-weight:normal;color:#888">(한국 시각 다음 날 아침)</span></div>`;
+  let h = `<div style="font-weight:bold;margin-top:4px">뉴욕 ${usDay()} ${US && US.status === "장중" ? `장중 <span style="font-weight:normal;color:#888">(한국 시각 ${US.updatedAt.slice(11, 16)} 기준, 값이 계속 바뀜)</span>` : `장 마감 기준 <span style="font-weight:normal;color:#888">(한국 시각 다음 날 아침)</span>`}</div>`;
   if (!arr.length) h += `<div class="desc">아직 자료가 없습니다.</div>`;
   arr.forEach((g, i) => { const L = g.leader;
     h += `<div class="desc" style="background:#fffcf4;border:1px solid #efe2c2">
@@ -405,7 +408,7 @@ function usSheet(b) {
   const un = US && US[b + "Untagged"] || [];
   if (un.length) h += `<div class="rng" style="margin-top:8px">테마가 없어 묶이지 않은 상위 종목: ${un.map(x => `${esc(x.n)} ${pct(x.chg)}`).join(", ")}</div>`;
   openSheet("미국 대장주", "", "", "", null, null, tabs + h +
-    `<div class="desc">한국판과 같은 방식입니다. 나스닥·뉴욕·아멕스 거래대금(또는 거래량) 상위 30종목을 테마로 묶고, 2종목 이상 모인 테마에서 상승률 1위를 대장주로 고릅니다. 미국 종목 테마는 네이버가 주지 않아 따로 붙인 것입니다. 색은 미국식으로 상승이 파랑, 하락이 빨강입니다. 매일 아침 한 번 갱신합니다. 매수·매도를 권하지 않습니다.</div>`);
+    `<div class="desc">한국판과 같은 방식입니다. 나스닥·뉴욕·아멕스 거래대금(또는 거래량) 상위 30종목을 테마로 묶고, 2종목 이상 모인 테마에서 상승률 1위를 대장주로 고릅니다. 미국 종목 테마는 네이버가 주지 않아 따로 붙인 것입니다. 색은 미국식으로 상승이 파랑, 하락이 빨강입니다. 미국 장이 열려 있는 동안(한국 시각 밤 11시 30분~새벽 6시, 서머타임 때는 1시간 빠름) 10분마다 갱신합니다. 매수·매도를 권하지 않습니다.</div>`);
 }
 function fit() {
   const fr = $("frame"), W = fr.clientWidth, H = fr.clientHeight;
@@ -582,7 +585,7 @@ document.addEventListener("click", e => {
   if (e.target.id === "info") { e.preventDefault(); return openSheet("자료 기준 시각", "", "", "", null, null,
     `<table class="sched"><tr><td>대장주 · 코스피 · 코스닥 · 수급</td><td>평일 오전 9시~오후 3시 40분, 10분마다. 장 마감 뒤에는 그날 마감 값</td></tr>
      <tr><td>환율 · 금리 · 유가 · 금 · 구리 · 달러인덱스</td><td>같은 시간에 10분마다, 그 시각의 최신 값</td></tr>
-     <tr><td>미국 대장주</td><td>매일 아침 6시 반·8시. 전날 밤 미국 장 마감 값</td></tr>
+     <tr><td>미국 대장주</td><td>미국 장중(한국 시각 밤 11시 30분~새벽 6시, 서머타임 때는 1시간 빠름) 10분마다. 낮에는 전날 밤 마감 값</td></tr>
      <tr><td>필라델피아 반도체 · VIX</td><td>미국 장(한국 시각 밤 11시 30분~새벽 6시) 값. 낮에는 전날 밤 마감 값</td></tr>
      <tr><td>고객예탁금 · 신용잔고</td><td>하루 1번. 금융투자협회가 하루 늦게 공개 (전 영업일 기준)</td></tr>
      <tr><td>수출 · 반도체 수출 · 선행지수</td><td>한 달 1번. 한국은행·통계청 발표 다음 날 반영</td></tr>
