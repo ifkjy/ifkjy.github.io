@@ -71,6 +71,12 @@ table.t3t td:first-child{text-align:left;max-width:96px;overflow:hidden;text-ove
 table.t3t tr.sl td{background:#eef2f9;font-weight:bold;text-align:left;color:var(--navy2)}
 table.t3t tr.av td{font-weight:bold;background:#fffaf0}
 table.t3t tr[data-t3d]{cursor:pointer} table.t3t tr[data-t3d]:hover td{background:#f6f8fc}
+/* 한국/미국 전환 */
+.msw{display:flex;gap:12px;margin-bottom:14px}
+.msw button{flex:1;font-family:inherit;font-size:24px;font-weight:bold;border:3px solid var(--line);background:#fff;color:var(--mute);border-radius:14px;padding:8px 14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msw button small{font-size:19px;font-weight:normal;margin-left:8px}
+.msw button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.narrow .msw button{font-size:22px;padding:7px 10px} .narrow .msw button small{font-size:17px;margin-left:6px}
 /* 미국 대장주 */
 .us{display:grid;grid-template-columns:1.25fr repeat(3,1fr);align-items:center;padding:10px 14px;margin-top:14px;border-color:#e3cfa0;background:#fffcf4}
 .us .k{font-weight:bold;font-size:25px;line-height:1.25;padding-left:8px}
@@ -169,6 +175,7 @@ table.sched.gt tr:first-child td{background:#f2f4f8;font-weight:bold}
   </div>
   <div class="body">
     <div id="notice"></div>
+    <div class="msw" id="msw"></div>
     <div class="leaders">
       <div class="lbox" id="B_value"></div>
       <div class="lbox" id="B_volume"></div>
@@ -176,7 +183,6 @@ table.sched.gt tr:first-child td{background:#f2f4f8;font-weight:bold}
     <div class="panel idx" id="idx"></div>
     <div class="panel inv click" id="inv" data-info="inv"></div>
     <div class="panel t3 click" id="t3"></div>
-    <div class="panel us click" id="us"></div>
     <div class="tiles" id="tiles"></div>
     <div class="lead"><div class="t">경기 선행지표</div><div class="g" id="lead"></div></div>
   </div>
@@ -262,6 +268,24 @@ function lbox(b) {
     <div class="rest">${arr.slice(1, 3).map((x, i) => `<div class="row click" data-s="${x.leader.c}" data-b="${b}" data-i="${i + 1}">
       <span>${i + 2}위 ${esc(x.leader.n)}</span><span class="${cls(x.leader.chg)}">${pct(x.leader.chg)}</span></div>`).join("")}</div>`;
 }
+let MKT = "kr";   // 맨 위 대장주 상자: kr 한국, us 미국
+function lboxUS(b) {
+  const arr = US && US[b] || [], tag = b === "value" ? '<span class="tag amt">거래대금 기준</span>' : '<span class="tag vol">거래량 기준</span>';
+  if (!arr.length) return tag + '<div class="nm">-</div><div class="pr">매일 아침 미국 장 마감 뒤에 채웁니다</div>';
+  const L = arr[0].leader;
+  return tag + `<div class="first click" data-usl="${b}">
+      <div class="th">1위 · ${esc(arr[0].theme)}</div>
+      <div class="nm">${esc(L.n)}</div><div class="chg ${cls(L.chg)}">${pct(L.chg)}</div><div class="pr">${f(L.p)}달러 · ${L.c} · ${L.mk}</div></div>
+    <div class="rest">${arr.slice(1, 3).map((x, i) => `<div class="row click" data-usl="${b}">
+      <span>${i + 2}위 ${esc(x.leader.n)}</span><span class="${cls(x.leader.chg)}">${pct(x.leader.chg)}</span></div>`).join("")}</div>`;
+}
+function drawLeaders() {
+  const u1 = US && US.value && US.value[0];
+  $("msw").innerHTML = `<button data-mkt="kr" class="${MKT === "kr" ? "on" : ""}">한국 대장주<small>${NOW.asOfDate ? +NOW.asOfDate.slice(5, 7) + "월 " + +NOW.asOfDate.slice(8) + "일" : ""}</small></button>` +
+    `<button data-mkt="us" class="${MKT === "us" ? "on" : ""}">미국 대장주<small>${US && US.asOf ? "뉴욕 " + usDay() + " 마감" : ""}</small></button>`;
+  if (MKT === "us") { $("B_value").innerHTML = lboxUS("value"); $("B_volume").innerHTML = lboxUS("volume"); }
+  else { $("B_value").innerHTML = lbox("value"); $("B_volume").innerHTML = lbox("volume"); }
+}
 function render() {
   const n = NOW, st = n.status || "";
   const u = new Date(n.updatedAt), hm = d => d.toLocaleTimeString("ko-KR", {hour: "2-digit", minute: "2-digit", hour12: false});
@@ -275,13 +299,12 @@ function render() {
   $("notice").innerHTML = st === "휴장" ? `<div class="notice">오늘은 휴장입니다 · 대장주·국내 시세는 ${ad} 기준</div>` :
     st === "장 시작 전" ? `<div class="notice blue">장 시작 전 · 국내 시세는 ${ad} 기준 · 오전 9시부터 갱신</div>` :
     st === "장중" && stale > 25 ? `<div class="notice">마지막 갱신이 ${Math.round(stale)}분 전입니다 · 업데이트가 잠시 멈췄을 수 있습니다</div>` : "";
-  $("B_value").innerHTML = lbox("value"); $("B_volume").innerHTML = lbox("volume");
+  drawLeaders();
   $("idx").innerHTML = ["kospi", "kosdaq", "sox"].map(k => { const x = DEF[k].g(n);
     return `<div class="c click" data-k="${k}"><div class="lb">${DEF[k].t}</div><div class="v">${x ? f(x.v) : "-"}</div><div class="r ${x ? cls(x.r) : ""}">${x ? arrow(x.r) + " " + Math.abs(x.r).toFixed(2) + "%" : ""}</div></div>`; }).join("");
   const iv = n.inv && n.inv.KOSPI;
   $("inv").innerHTML = iv ? `<span class="k">코스피 수급</span>` + ["외국인", "기관", "개인"].map(k => `<span class="i">${k}<b class="${cls(iv[k])}">${iv[k] > 0 ? "+" : ""}${eok(iv[k])}</b></span>`).join("") : "";
   $("t3").innerHTML = t3Panel();
-  $("us").innerHTML = usPanel();
   $("tiles").innerHTML = TILES.map(k => { const F = fmt(k, DEF[k].g(n));
     return `<div class="tile click" data-k="${k}">${spark(series(k))}<div class="lb">${DEF[k].t}</div><div class="v">${F.v}</div><div class="c">${F.c}</div></div>`; }).join("");
   $("lead").innerHTML = ["exports", "semis", "cli"].map(k => { const x = DEF[k].g(n), F = fmt(k, x);
@@ -556,7 +579,10 @@ document.addEventListener("click", e => {
      <tr><td>대장주 고르는 법</td><td>거래대금(또는 거래량) 상위 30종목을 테마로 묶고, 2종목 이상 모인 테마에서 상승률 1위</td></tr></table>
      <div class="desc">컴퓨터가 꺼져 있거나 인터넷이 끊기면 마지막 값에서 멈출 수 있습니다. 맨 위 기준 시각을 확인하세요. 특정 종목의 매수·매도를 권하지 않으며, 투자 판단과 책임은 본인에게 있습니다. 자료: 네이버 증권, 금융투자협회 FreeSIS, 한국은행 ECOS.</div>`); }
   if (e.target.closest("#t3")) return t3Sheet("value");
-  if (e.target.closest("#us")) return usSheet("value");
+  const mb = e.target.closest("[data-mkt]");
+  if (mb) { MKT = mb.dataset.mkt; drawLeaders(); return fit(); }
+  const ul = e.target.closest("[data-usl]");
+  if (ul) return usSheet(ul.dataset.usl);
   const s = e.target.closest("[data-s]");
   if (s) { const x = NOW[s.dataset.b][+s.dataset.i], L = x.leader, c = CH.stocks && CH.stocks[L.c] || {};
     const meta = `<div class="desc"><b>${+s.dataset.i + 1}위 · ${esc(short(x.theme))}</b> (상위 30 중 ${x.size}종목) · ${L.mk}<br>거래대금 ${eok(L.amt)} · 거래량 ${man(L.vol)} · ${s.dataset.b === "value" ? "거래대금" : "거래량"} ${L.rank}위</div>
