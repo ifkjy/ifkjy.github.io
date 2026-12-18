@@ -275,9 +275,9 @@ function lboxUS(b) {
   const L = arr[0].leader;
   return tag + `<div class="first click" data-usl="${b}">
       <div class="th">1위 · ${esc(arr[0].theme)}</div>
-      <div class="nm">${esc(L.n)}</div><div class="chg ${cls(L.chg)}">${pct(L.chg)}</div><div class="pr">${f(L.p)}달러 · ${L.c} · ${L.mk}</div></div>
+      <div class="nm">${esc(L.n)}</div><div class="chg ${ucls(L.chg)}">${pct(L.chg)}</div><div class="pr">${f(L.p)}달러 · ${L.c} · ${L.mk}</div></div>
     <div class="rest">${arr.slice(1, 3).map((x, i) => `<div class="row click" data-usl="${b}">
-      <span>${i + 2}위 ${esc(x.leader.n)}</span><span class="${cls(x.leader.chg)}">${pct(x.leader.chg)}</span></div>`).join("")}</div>`;
+      <span>${i + 2}위 ${esc(x.leader.n)}</span><span class="${ucls(x.leader.chg)}">${pct(x.leader.chg)}</span></div>`).join("")}</div>`;
 }
 function drawLeaders() {
   const u1 = US && US.value && US.value[0];
@@ -371,13 +371,14 @@ $("s_e").onclick = e => { const bb = e.target.closest("[data-t3b]"), dd = e.targ
   if (ub) usSheet(ub.dataset.usb); else if (bb) t3Sheet(bb.dataset.t3b, T3S.date); else if (dd) t3Sheet(T3S.b, dd.dataset.t3d); };
 // ---------- 미국 대장주 (전날 밤 미국 장 마감 기준) ----------
 let US = null;
+const ucls = v => v > 0 ? "dn" : v < 0 ? "up" : "flat";   // 미국식: 상승 파랑, 하락 빨강
 const usd = v => v >= 1e8 ? (v / 1e8).toFixed(1).replace(".0", "") + "억 달러" : Math.round(v / 1e4).toLocaleString("ko-KR") + "만 달러";
 const usDay = () => US && US.asOf ? `${+US.asOf.slice(5, 7)}월 ${+US.asOf.slice(8, 10)}일` : "";
 function usPanel() {
   const head = sub => `<div class="k">미국 대장주<small>${sub}</small></div>`;
   if (!US || !(US.value || []).length) return head("거래대금 기준 1~3위") + `<div class="empty">매일 아침 미국 장 마감 뒤에 채웁니다</div>`;
   return head(`뉴욕 ${usDay()} 마감 · 거래대금 기준`) + US.value.map((g, i) =>
-    `<div class="s"><div class="h">${i + 1}위 · ${esc(g.theme)}</div><div class="n">${esc(g.leader.n)}</div><div class="a ${cls(g.leader.chg)}">${pct(g.leader.chg)}</div></div>`).join("");
+    `<div class="s"><div class="h">${i + 1}위 · ${esc(g.theme)}</div><div class="n">${esc(g.leader.n)}</div><div class="a ${ucls(g.leader.chg)}">${pct(g.leader.chg)}</div></div>`).join("");
 }
 function usSheet(b) {
   const tabs = `<div class="tabs">${[["value", "거래대금 기준"], ["volume", "거래량 기준"]].map(([k, n]) => `<button data-usb="${k}" class="${k === b ? "on" : ""}">${n}</button>`).join("")}</div>`;
@@ -388,14 +389,14 @@ function usSheet(b) {
     h += `<div class="desc" style="background:#fffcf4;border:1px solid #efe2c2">
       <div style="color:#a07400;font-weight:bold">${i + 1}위 · ${esc(g.theme)} <span style="font-weight:normal;color:#888">(상위 30 중 ${g.size}종목)</span></div>
       <div style="font-size:20px;font-weight:bold">${esc(L.n)} <span style="font-size:14px;color:#888">${L.c} · ${L.mk}</span>
-        <span class="${cls(L.chg)}" style="margin-left:6px">${pct(L.chg)}</span></div>
+        <span class="${ucls(L.chg)}" style="margin-left:6px">${pct(L.chg)}</span></div>
       <div>${f(L.p)}달러 · 거래대금 ${usd(L.amt)} · 거래량 ${man(L.vol)} · ${b === "value" ? "거래대금" : "거래량"} ${L.rank}위</div>
       <div style="margin-top:6px;font-weight:bold">같은 테마 종목</div>
-      <div class="chips">${g.members.map(m => `<span class="chip">${esc(m.n)} <b class="${cls(m.chg)}">${pct(m.chg)}</b></span>`).join("")}</div></div>`; });
+      <div class="chips">${g.members.map(m => `<span class="chip">${esc(m.n)} <b class="${ucls(m.chg)}">${pct(m.chg)}</b></span>`).join("")}</div></div>`; });
   const un = US && US[b + "Untagged"] || [];
   if (un.length) h += `<div class="rng" style="margin-top:8px">테마가 없어 묶이지 않은 상위 종목: ${un.map(x => `${esc(x.n)} ${pct(x.chg)}`).join(", ")}</div>`;
   openSheet("미국 대장주", "", "", "", null, null, tabs + h +
-    `<div class="desc">한국판과 같은 방식입니다. 나스닥·뉴욕·아멕스 거래대금(또는 거래량) 상위 30종목을 테마로 묶고, 2종목 이상 모인 테마에서 상승률 1위를 대장주로 고릅니다. 미국 종목 테마는 네이버가 주지 않아 따로 붙인 것입니다. 매일 아침 한 번 갱신합니다. 매수·매도를 권하지 않습니다.</div>`);
+    `<div class="desc">한국판과 같은 방식입니다. 나스닥·뉴욕·아멕스 거래대금(또는 거래량) 상위 30종목을 테마로 묶고, 2종목 이상 모인 테마에서 상승률 1위를 대장주로 고릅니다. 미국 종목 테마는 네이버가 주지 않아 따로 붙인 것입니다. 색은 미국식으로 상승이 파랑, 하락이 빨강입니다. 매일 아침 한 번 갱신합니다. 매수·매도를 권하지 않습니다.</div>`);
 }
 function fit() {
   const fr = $("frame"), W = fr.clientWidth, H = fr.clientHeight;
