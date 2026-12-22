@@ -280,7 +280,7 @@ function lbox(b) {
 let MKT = "kr";   // 맨 위 대장주 상자: kr 한국, us 미국
 function lboxUS(b) {
   const arr = US && US[b] || [], tag = b === "value" ? '<span class="tag amt">거래대금 기준</span>' : '<span class="tag vol">거래량 기준</span>';
-  if (!arr.length) return tag + '<div class="nm">-</div><div class="pr">미국 장이 열리면 채웁니다</div>';
+  if (!arr.length) return tag + '<div class="nm">-</div><div class="pr">${US && US.asOf ? "오르고 있는 테마가 없습니다" : "미국 장이 열리면 채웁니다"}</div>';
   const L = arr[0].leader;
   return tag + `<div class="first click" data-usl="${b}">
       <div class="th">1위 · ${esc(arr[0].theme)}</div>
@@ -408,7 +408,7 @@ function usSheet(b) {
   const un = US && US[b + "Untagged"] || [];
   if (un.length) h += `<div class="rng" style="margin-top:8px">테마가 없어 묶이지 않은 상위 종목: ${un.map(x => `${esc(x.n)} ${pct(x.chg)}`).join(", ")}</div>`;
   openSheet("미국 대장주", "", "", "", null, null, tabs + h +
-    `<div class="desc">한국판과 같은 방식입니다. 나스닥·뉴욕·아멕스 거래대금(또는 거래량) 상위 30종목을 테마로 묶고, 2종목 이상 모인 테마에서 상승률 1위를 대장주로 고릅니다. 미국 종목 테마는 네이버가 주지 않아 따로 붙인 것입니다. 색은 미국식으로 상승이 파랑, 하락이 빨강입니다. 미국 장이 열려 있는 동안(한국 시각 밤 11시 30분~새벽 6시, 서머타임 때는 1시간 빠름) 10분마다 갱신합니다. 매수·매도를 권하지 않습니다.</div>`);
+    `<div class="desc">한국판과 같은 방식입니다. 나스닥·뉴욕·아멕스 거래대금(또는 거래량) 상위 30종목을 테마로 묶고, 2종목 이상 모인 테마에서 상승률 1위를 대장주로 고릅니다. 거래량 기준은 테마 전체 평균이 오르고 있는 테마만 봅니다. 미국 종목 테마는 네이버가 주지 않아 따로 붙인 것입니다. 색은 미국식으로 상승이 파랑, 하락이 빨강입니다. 미국 장이 열려 있는 동안(한국 시각 밤 11시 30분~새벽 6시, 서머타임 때는 1시간 빠름) 10분마다 갱신합니다. 매수·매도를 권하지 않습니다.</div>`);
 }
 function fit() {
   const fr = $("frame"), W = fr.clientWidth, H = fr.clientHeight;
@@ -589,7 +589,7 @@ document.addEventListener("click", e => {
      <tr><td>필라델피아 반도체 · VIX</td><td>미국 장(한국 시각 밤 11시 30분~새벽 6시) 값. 낮에는 전날 밤 마감 값</td></tr>
      <tr><td>고객예탁금 · 신용잔고</td><td>하루 1번. 금융투자협회가 하루 늦게 공개 (전 영업일 기준)</td></tr>
      <tr><td>수출 · 반도체 수출 · 선행지수</td><td>한 달 1번. 한국은행·통계청 발표 다음 날 반영</td></tr>
-     <tr><td>대장주 고르는 법</td><td>거래대금(또는 거래량) 상위 30종목을 테마로 묶고, 2종목 이상 모인 테마에서 상승률 1위</td></tr></table>
+     <tr><td>대장주 고르는 법</td><td>거래대금(또는 거래량) 상위 30종목을 테마로 묶고, 2종목 이상 모인 테마에서 상승률 1위. 거래량 기준은 테마 전체 평균이 오르고 있는 테마만</td></tr></table>
      <div class="desc">컴퓨터가 꺼져 있거나 인터넷이 끊기면 마지막 값에서 멈출 수 있습니다. 맨 위 기준 시각을 확인하세요. 특정 종목의 매수·매도를 권하지 않으며, 투자 판단과 책임은 본인에게 있습니다. 자료: 네이버 증권, 금융투자협회 FreeSIS, 한국은행 ECOS.</div>`); }
   if (e.target.closest("#t3")) return t3Sheet("value");
   const mb = e.target.closest("[data-mkt]");
