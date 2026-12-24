@@ -59,6 +59,24 @@ body{font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif
 .surge{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .surge .sg{min-width:0;border-radius:8px;padding:3px 10px;font-size:22px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .surge .sg small{color:var(--up);font-size:18px;margin-left:5px}
+/* 테마마다 상승률 1~3위 종목 선 그래프: 이름 앞과 선 끝에 같은 번호 동그라미 */
+.tl{padding:12px 6px 10px;margin-top:14px}
+.tl .cap{padding:0 14px 8px;font-size:24px;font-weight:bold}
+.tl .cap small{color:var(--mute);font-size:19px;font-weight:normal;margin-left:8px}
+.tl .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.tl .c{padding:0 12px;border-left:2px solid var(--line);min-width:0}
+.tl .c:first-child{border-left:0}
+.tl .h{color:var(--gold);font-weight:bold;font-size:21px;line-height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl .n{display:flex;align-items:center;gap:7px;font-size:23px;font-weight:bold;height:32px}
+.tl .n span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.no{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.2em;height:1.2em;border-radius:50%;color:#fff;font-style:normal;font-weight:bold;font-size:.86em;line-height:1}
+.tl svg{display:block;width:100%;height:auto;margin-top:6px}
+.tl .empty{padding:6px 14px;color:var(--mute);font-size:23px}
+.narrow .tl .c{padding:0 9px} .narrow .tl .cap small{font-size:18px}
+#sheet .tlb{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+#sheet .tlb .h{color:#a07400;font-weight:bold;font-size:16px}
+#sheet .tlb .n{display:inline-flex;align-items:center;gap:5px;margin:4px 14px 2px 0;font-size:16px;font-weight:bold}
+#sheet .tlb svg{display:block;width:100%;height:auto;margin-top:4px}
 /* 지수 줄 */
 .panel{background:#fff;border:2px solid var(--line);border-radius:18px;margin-top:18px}
 .idx{display:grid;grid-template-columns:1fr 1fr 1fr;padding:8px 0}
@@ -142,7 +160,10 @@ table.t3t tr[data-t3d]{cursor:pointer} table.t3t tr[data-t3d]:hover td{backgroun
 .narrow .idx .v{font-size:32px}
 .narrow .inv{font-size:22px;padding:12px 18px}
 .narrow .inv span.i{margin-left:14px} .narrow .inv span.i b{font-size:24px;margin-left:5px}
-.narrow .tiles{grid-template-columns:repeat(3,1fr);gap:12px}
+.narrow .tiles{grid-template-columns:repeat(4,1fr);gap:10px}
+.narrow .tile{height:104px;padding:7px 11px 6px}
+.narrow .tile .lb{font-size:20px} .narrow .tile .v{font-size:28px;margin-top:0} .narrow .tile .c{right:10px;bottom:6px;font-size:19px}
+.narrow .tile svg{left:10px;right:10px;width:calc(100% - 20px);bottom:28px}
 .narrow .t3{grid-template-columns:repeat(4,1fr);row-gap:6px;padding:10px 8px}
 .narrow .t3 .k{grid-column:1/5;padding-left:10px;font-size:23px} .narrow .t3 .k small{display:inline;margin-left:8px}
 .narrow .t3 .s:nth-child(2){border-left:0} .narrow .t3 .empty{grid-column:1/5}
@@ -195,6 +216,7 @@ table.sched.gt tr:first-child td{background:#f2f4f8;font-weight:bold}
       <div class="lbox" id="B_value"></div>
       <div class="lbox" id="B_volume"></div>
     </div>
+    <div class="panel tl click" id="tl"></div>
     <div class="panel idx" id="idx"></div>
     <div class="panel inv click" id="inv" data-info="inv"></div>
     <div class="panel t3 click" id="t3"></div>
@@ -300,7 +322,43 @@ function lboxUS(b) {
     <div class="rest">${arr.slice(1, 3).map((x, i) => `<div class="row click${spk(x.leader, US)[0]}" data-usl="${b}"${spk(x.leader, US)[1]}>
       <span>${i + 2}위 ${esc(x.leader.n)}</span><span class="${ucls(x.leader.chg)}">${pct(x.leader.chg)}</span></div>`).join("")}</div>`;
 }
+// ---------- 거래량 1~3위 테마마다 상승률 1~3위 종목의 오늘 흐름 (theme_lines.py) ----------
+const LC = ["#e0202b", "#1f6fd6", "#1a9a50"];
+const no = i => `<i class="no" style="background:${LC[i]}">${i + 1}</i>`;
+function lineSvg(rows, W, H, fs) {   // fs: 번호 글씨 크기. 회색 진한 가로선 = 전날 종가
+  const all = rows.flatMap(r => r.pts), R = fs * .82, x1 = W - R * 2 - 6, y0 = R + 1, y1 = H - R - 1 - fs * .95;
+  if (!all.length) return "";
+  const t0 = Math.min(...all.map(p => p[0])), t1 = Math.max(t0 + 10, ...all.map(p => p[0]));
+  let lo = Math.min(0, ...all.map(p => p[1])), hi = Math.max(0, ...all.map(p => p[1])); if (hi - lo < 1) hi = lo + 1;
+  const X = m => 2 + (m - t0) / (t1 - t0) * (x1 - 2), Y = v => y0 + (hi - v) / (hi - lo) * (y1 - y0), hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+  const ys = []; rows.forEach((r, i) => { const y = Y(r.pts[r.pts.length - 1][1]); ys.push(i ? Math.max(y, ys[i - 1] + R * 2 + 1) : y); });
+  for (let i = ys.length - 1, lim = H - R - 1; i >= 0; i--) { ys[i] = Math.min(ys[i], lim); lim = ys[i] - R * 2 - 1; }
+  return `<svg viewBox="0 0 ${W} ${H}"><line x1="2" x2="${x1}" y1="${Y(0)}" y2="${Y(0)}" stroke="#aab2c0" stroke-width="1.5"/>` +
+    rows.map((r, i) => `<polyline points="${r.pts.map(p => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ")}" fill="none" stroke="${LC[i]}" stroke-width="${fs / 7}" stroke-linejoin="round"/>`).reverse().join("") +
+    rows.map((r, i) => `<circle cx="${W - R - 1}" cy="${ys[i]}" r="${R}" fill="${LC[i]}"/><text x="${W - R - 1}" y="${ys[i] + fs * .36}" font-size="${fs}" font-weight="bold" fill="#fff" text-anchor="middle">${i + 1}</text>`).join("") +
+    `<text x="2" y="${H - 2}" font-size="${fs * .85}" fill="#8a92a3">${hm(t0)}</text><text x="${x1}" y="${H - 2}" font-size="${fs * .85}" fill="#8a92a3" text-anchor="end">${hm(t1)}</text></svg>`;
+}
+// 이름이 길면 자르지 않고, 칸에 들어갈 때까지 글씨를 줄인다
+function fitNames() {
+  document.querySelectorAll("#tl .n span, #tl .h").forEach(e => { e.style.fontSize = "";
+    const g = document.createRange(); g.selectNodeContents(e);      // 화면을 줄여 보이면 글자 폭이 조금 달라져 7% 여유를 둠
+    for (let px = parseFloat(getComputedStyle(e).fontSize); g.getBoundingClientRect().width > e.getBoundingClientRect().width * .93 && px > 11; px -= .5) e.style.fontSize = px + "px"; });
+}
+const tlRows = g => g.rows.filter(r => r.pts.length);
+function drawLines() {
+  const a = ((MKT === "us" ? US : NOW) || {}).lines || [];
+  $("tl").innerHTML = `<div class="cap">거래량 1~3위 테마 흐름<small>번호 = 테마 안 상승률 순위</small></div>` + (a.length ? `<div class="g">${a.map((g, i) =>
+    `<div class="c"><div class="h">${i + 1}위 · ${esc(short(g.theme))}</div>${tlRows(g).map((r, j) => `<div class="n">${no(j)}<span>${esc(r.n)}</span></div>`).join("")}${lineSvg(tlRows(g), 220, 136, 17)}</div>`).join("")}</div>`
+    : `<div class="empty">장이 열리면 채웁니다</div>`);
+}
+function linesSheet() {
+  const us = MKT === "us", a = ((us ? US : NOW) || {}).lines || []; if (!a.length) return;
+  openSheet(`${us ? "미국" : "한국"} 거래량 1~3위 테마 흐름`, "", "", "", null, null, a.map((g, i) => `<div class="tlb"><div class="h">${i + 1}위 · ${esc(short(g.theme))}</div>` +
+    tlRows(g).map((r, j) => `<span class="n">${no(j)}${esc(r.n)} <b class="${us ? ucls(r.r) : cls(r.r)}">${pct(r.r)}</b></span>`).join("") + lineSvg(tlRows(g), 700, 300, 20) + `</div>`).join("") +
+    `<div class="desc">거래량이 많은 테마 1~3위에서, 테마 안 상승률 1~3위 종목의 오늘 등락률 흐름입니다. 이름 앞 번호와 선 끝 번호가 같은 종목입니다. 회색 가로선은 전날 종가입니다. ${us ? "시각은 뉴욕 기준입니다. " : ""}거래가 아주 적은 종목이 들어올 수 있어 위의 대장주와 다를 수 있습니다. 매수·매도를 권하지 않습니다.</div>`);
+}
 function drawLeaders() {
+  drawLines();
   const u1 = US && US.value && US.value[0];
   $("msw").innerHTML = `<button data-mkt="kr" class="${MKT === "kr" ? "on" : ""}">한국 대장주<small>${NOW.asOfDate ? +NOW.asOfDate.slice(5, 7) + "월 " + +NOW.asOfDate.slice(8) + "일" : ""}</small></button>` +
     `<button data-mkt="us" class="${MKT === "us" ? "on" : ""}">미국 대장주<small>${usWhen()}</small></button>`;
@@ -424,7 +482,7 @@ function usSheet(b) {
 }
 function fit() {
   const fr = $("frame"), W = fr.clientWidth, H = fr.clientHeight;
-  document.body.classList.toggle("narrow", H / W > 1.35);
+  document.body.classList.toggle("narrow", H / W > 1.35); fitNames();
   const s = $("stage"), h = s.offsetHeight, w = s.offsetWidth;
   const k = Math.min(W / w, H / h);
   s.style.transform = `translateX(-50%) scale(${k})`;
@@ -605,6 +663,7 @@ document.addEventListener("click", e => {
      <tr><td>빨간 테두리 깜빡임</td><td>최근 5분봉 거래량이 직전 20개 봉 평균의 5배 이상이면서 오른 종목. 거래량 1~3위 테마의 모든 종목과 시장 전체 거래량 상위 30종목에서 찾음. 미국은 가격을 거의 움직이지 않은 1분 대량 거래(장외 거래 등)를 빼고 셈. 다음 봉이 조건을 못 채우면 사라짐</td></tr></table>
      <div class="desc">컴퓨터가 꺼져 있거나 인터넷이 끊기면 마지막 값에서 멈출 수 있습니다. 맨 위 기준 시각을 확인하세요. 특정 종목의 매수·매도를 권하지 않으며, 투자 판단과 책임은 본인에게 있습니다. 자료: 네이버 증권, 금융투자협회 FreeSIS, 한국은행 ECOS.</div>`); }
   if (e.target.closest("#t3")) return t3Sheet("value");
+  if (e.target.closest("#tl")) return linesSheet();
   const mb = e.target.closest("[data-mkt]");
   if (mb) { MKT = mb.dataset.mkt; drawLeaders(); return fit(); }
   const ul = e.target.closest("[data-usl]");
