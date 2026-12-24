@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>오늘의 대장주 · 실시간 시장 지표</title>
+<title>오늘의 대장주</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -13,7 +13,7 @@
 <meta name="application-name" content="대장주">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="거래대금·거래량 기준 오늘의 대장주와 코스피·환율·금리·원자재·경기 선행지표를 한 화면에, 장중 5분마다 정리합니다.">
+<meta name="description" content="거래대금·거래량 기준 오늘의 대장주와 거래량 1~6위 테마의 흐름을 한 화면에, 장중 5분마다 정리합니다.">
 <style>
 :root{--navy:#0b1c45;--navy2:#16326e;--up:#d6283b;--dn:#1f5fd1;--red:#c8102e;--gold:#e0a100;--line:#dee3ec;--bg:#f6f8fc;--mute:#6e7687;--ink:#141824}
 *{box-sizing:border-box}
@@ -65,7 +65,8 @@ body{font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif
 .tl .cap small{color:var(--mute);font-size:19px;font-weight:normal;margin-left:8px}
 .tl .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .tl .c{padding:0 12px;border-left:2px solid var(--line);min-width:0}
-.tl .c:first-child{border-left:0}
+.tl .c:nth-child(3n+1){border-left:0}
+.tl .c:nth-child(n+4){margin-top:14px}
 .tl .h{color:var(--gold);font-weight:bold;font-size:21px;line-height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl .n{display:flex;align-items:center;gap:7px;font-size:23px;font-weight:bold;height:32px}
 .tl .n span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -217,11 +218,7 @@ table.sched.gt tr:first-child td{background:#f2f4f8;font-weight:bold}
       <div class="lbox" id="B_volume"></div>
     </div>
     <div class="panel tl click" id="tl"></div>
-    <div class="panel idx" id="idx"></div>
-    <div class="panel inv click" id="inv" data-info="inv"></div>
     <div class="panel t3 click" id="t3"></div>
-    <div class="tiles" id="tiles"></div>
-    <div class="lead"><div class="t">경기 선행지표</div><div class="g" id="lead"></div></div>
   </div>
   <div class="foot">
     <div class="l1"><span id="upd">평일 오전 9시~오후 3시 40분, 5분마다 갱신</span><span class="hint">칸을 누르면 차트가 열립니다</span></div>
@@ -322,7 +319,7 @@ function lboxUS(b) {
     <div class="rest">${arr.slice(1, 3).map((x, i) => `<div class="row click${spk(x.leader, US)[0]}" data-usl="${b}"${spk(x.leader, US)[1]}>
       <span>${i + 2}위 ${esc(x.leader.n)}</span><span class="${ucls(x.leader.chg)}">${pct(x.leader.chg)}</span></div>`).join("")}</div>`;
 }
-// ---------- 거래량 1~3위 테마마다 상승률 1~3위 종목의 오늘 흐름 (theme_lines.py) ----------
+// ---------- 거래량 1~6위 테마마다 상승률 1~3위 종목의 오늘 흐름 (theme_lines.py) ----------
 const LC = ["#e0202b", "#1f6fd6", "#1a9a50"];
 const no = i => `<i class="no" style="background:${LC[i]}">${i + 1}</i>`;
 function lineSvg(rows, W, H, fs) {   // fs: 번호 글씨 크기. 회색 진한 가로선 = 전날 종가
@@ -344,18 +341,19 @@ function fitNames() {
     const g = document.createRange(); g.selectNodeContents(e);      // 화면을 줄여 보이면 글자 폭이 조금 달라져 7% 여유를 둠
     for (let px = parseFloat(getComputedStyle(e).fontSize); g.getBoundingClientRect().width > e.getBoundingClientRect().width * .93 && px > 11; px -= .5) e.style.fontSize = px + "px"; });
 }
+let TLH = 136;      // 선 그래프 높이. 화면에 남는 자리가 있으면 그만큼 키운다 (fit)
 const tlRows = g => g.rows.filter(r => r.pts.length);
 function drawLines() {
   const a = ((MKT === "us" ? US : NOW) || {}).lines || [];
-  $("tl").innerHTML = `<div class="cap">거래량 1~3위 테마 흐름<small>번호 = 테마 안 상승률 순위</small></div>` + (a.length ? `<div class="g">${a.map((g, i) =>
-    `<div class="c"><div class="h">${i + 1}위 · ${esc(short(g.theme))}</div>${tlRows(g).map((r, j) => `<div class="n">${no(j)}<span>${esc(r.n)}</span></div>`).join("")}${lineSvg(tlRows(g), 220, 136, 17)}</div>`).join("")}</div>`
+  $("tl").innerHTML = `<div class="cap">거래량 1~${a.length || 6}위 테마 흐름<small>번호 = 테마 안 상승률 순위</small></div>` + (a.length ? `<div class="g">${a.map((g, i) =>
+    `<div class="c"><div class="h">${i + 1}위 · ${esc(short(g.theme))}</div>${tlRows(g).map((r, j) => `<div class="n">${no(j)}<span>${esc(r.n)}</span></div>`).join("")}${lineSvg(tlRows(g), 220, TLH, 17)}</div>`).join("")}</div>`
     : `<div class="empty">장이 열리면 채웁니다</div>`);
 }
 function linesSheet() {
   const us = MKT === "us", a = ((us ? US : NOW) || {}).lines || []; if (!a.length) return;
-  openSheet(`${us ? "미국" : "한국"} 거래량 1~3위 테마 흐름`, "", "", "", null, null, a.map((g, i) => `<div class="tlb"><div class="h">${i + 1}위 · ${esc(short(g.theme))}</div>` +
+  openSheet(`${us ? "미국" : "한국"} 거래량 1~${a.length}위 테마 흐름`, "", "", "", null, null, a.map((g, i) => `<div class="tlb"><div class="h">${i + 1}위 · ${esc(short(g.theme))}</div>` +
     tlRows(g).map((r, j) => `<span class="n">${no(j)}${esc(r.n)} <b class="${us ? ucls(r.r) : cls(r.r)}">${pct(r.r)}</b></span>`).join("") + lineSvg(tlRows(g), 700, 300, 20) + `</div>`).join("") +
-    `<div class="desc">거래량이 많은 테마 1~3위에서, 테마 안 상승률 1~3위 종목의 오늘 등락률 흐름입니다. 이름 앞 번호와 선 끝 번호가 같은 종목입니다. 회색 가로선은 전날 종가입니다. ${us ? "시각은 뉴욕 기준입니다. " : ""}거래가 아주 적은 종목이 들어올 수 있어 위의 대장주와 다를 수 있습니다. 매수·매도를 권하지 않습니다.</div>`);
+    `<div class="desc">거래량이 많은 테마 1~${a.length}위에서, 테마 안 상승률 1~3위 종목의 오늘 등락률 흐름입니다. 이름 앞 번호와 선 끝 번호가 같은 종목입니다. 회색 가로선은 전날 종가입니다. ${us ? "시각은 뉴욕 기준입니다. " : ""}거래가 아주 적은 종목이 들어올 수 있어 위의 대장주와 다를 수 있습니다. 매수·매도를 권하지 않습니다.</div>`);
 }
 function drawLeaders() {
   drawLines();
@@ -379,17 +377,7 @@ function render() {
     st === "장 시작 전" ? `<div class="notice blue">장 시작 전 · 국내 시세는 ${ad} 기준 · 오전 9시부터 갱신</div>` :
     st === "장중" && stale > 25 ? `<div class="notice">마지막 갱신이 ${Math.round(stale)}분 전입니다 · 업데이트가 잠시 멈췄을 수 있습니다</div>` : "";
   drawLeaders();
-  $("idx").innerHTML = ["kospi", "kosdaq", "sox"].map(k => { const x = DEF[k].g(n);
-    return `<div class="c click" data-k="${k}"><div class="lb">${DEF[k].t}</div><div class="v">${x ? f(x.v) : "-"}</div><div class="r ${x ? cls(x.r) : ""}">${x ? arrow(x.r) + " " + Math.abs(x.r).toFixed(2) + "%" : ""}</div></div>`; }).join("");
-  const iv = n.inv && n.inv.KOSPI;
-  $("inv").innerHTML = iv ? `<span class="k">코스피 수급</span>` + ["외국인", "기관", "개인"].map(k => `<span class="i">${k}<b class="${cls(iv[k])}">${iv[k] > 0 ? "+" : ""}${eok(iv[k])}</b></span>`).join("") : "";
   $("t3").innerHTML = t3Panel();
-  $("tiles").innerHTML = TILES.map(k => { const F = fmt(k, DEF[k].g(n));
-    return `<div class="tile click" data-k="${k}">${spark(series(k))}<div class="lb">${DEF[k].t}</div><div class="v">${F.v}</div><div class="c">${F.c}</div></div>`; }).join("");
-  $("lead").innerHTML = ["exports", "semis", "cli"].map(k => { const x = DEF[k].g(n), F = fmt(k, x);
-    const m = x && x.at ? ` (${+x.at.slice(4)}월)` : "";
-    const v = k === "cli" && x ? `${F.v} <span class="${cls(x.d)}">${arrow(x.d)}</span>` : `<span class="${x ? cls(x.v) : ""}">${F.v}</span>`;
-    return `<div class="c click" data-k="${k}"><div class="lb">${DEF[k].t}${m}</div><div class="v">${v}</div></div>`; }).join("");
   $("upd").textContent = st === "장중" ? `장중 5분마다 갱신 · 다음 갱신 ${hm(new Date(u.getTime() + 300000))} 무렵` : "평일 오전 9시~오후 3시 40분, 5분마다 갱신";
   fit();
 }
@@ -482,8 +470,12 @@ function usSheet(b) {
 }
 function fit() {
   const fr = $("frame"), W = fr.clientWidth, H = fr.clientHeight;
-  document.body.classList.toggle("narrow", H / W > 1.35); fitNames();
-  const s = $("stage"), h = s.offsetHeight, w = s.offsetWidth;
+  document.body.classList.toggle("narrow", H / W > 1.35);
+  const s = $("stage"), w = s.offsetWidth, svg = () => $("tl").querySelector("svg");
+  if (svg()) { TLH = 136; drawLines();
+    const n = Math.ceil($("tl").querySelectorAll(".c").length / 3), room = (w * H / W - s.offsetHeight) / n * 220 / svg().clientWidth;
+    if (room > 4) { TLH = Math.min(300, Math.floor(136 + room)); drawLines(); } }
+  fitNames(); const h = s.offsetHeight;
   const k = Math.min(W / w, H / h);
   s.style.transform = `translateX(-50%) scale(${k})`;
   s.style.top = Math.max(0, (H - h * k) / 2) + "px";
@@ -653,15 +645,11 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
 document.addEventListener("click", e => {
   if (!NOW || e.target.closest("#sheet")) return;
   if (e.target.id === "info") { e.preventDefault(); return openSheet("자료 기준 시각", "", "", "", null, null,
-    `<table class="sched"><tr><td>대장주 · 코스피 · 코스닥 · 수급</td><td>평일 오전 9시~오후 3시 40분, 5분마다. 장 마감 뒤에는 그날 마감 값</td></tr>
-     <tr><td>환율 · 금리 · 유가 · 금 · 구리 · 달러인덱스</td><td>같은 시간에 5분마다, 그 시각의 최신 값</td></tr>
+    `<table class="sched"><tr><td>대장주 · 테마 흐름 · 코스피</td><td>평일 오전 9시~오후 3시 40분, 5분마다. 장 마감 뒤에는 그날 마감 값</td></tr>
      <tr><td>미국 대장주</td><td>미국 장중(한국 시각 밤 11시 30분~새벽 6시, 서머타임 때는 1시간 빠름) 5분마다. 낮에는 전날 밤 마감 값</td></tr>
-     <tr><td>필라델피아 반도체 · VIX</td><td>미국 장(한국 시각 밤 11시 30분~새벽 6시) 값. 낮에는 전날 밤 마감 값</td></tr>
-     <tr><td>고객예탁금 · 신용잔고</td><td>하루 1번. 금융투자협회가 하루 늦게 공개 (전 영업일 기준)</td></tr>
-     <tr><td>수출 · 반도체 수출 · 선행지수</td><td>한 달 1번. 한국은행·통계청 발표 다음 날 반영</td></tr>
      <tr><td>대장주 고르는 법</td><td>테마 전체 평균이 오르고 있는 테마를 먼저 고릅니다. 그 테마 종목끼리 거래대금(또는 거래량) 상위 30종목을 뽑아 합계가 큰 테마부터 1~3위로 하고, 테마마다 (시가보다 내려가지 않은 종목 중) 상승률 1위가 대장주입니다.</td></tr>
      <tr><td>빨간 테두리 깜빡임</td><td>최근 5분봉 거래량이 직전 20개 봉 평균의 5배 이상이면서 오른 종목. 거래량 1~3위 테마의 모든 종목과 시장 전체 거래량 상위 30종목에서 찾음. 미국은 가격을 거의 움직이지 않은 1분 대량 거래(장외 거래 등)를 빼고 셈. 다음 봉이 조건을 못 채우면 사라짐</td></tr></table>
-     <div class="desc">컴퓨터가 꺼져 있거나 인터넷이 끊기면 마지막 값에서 멈출 수 있습니다. 맨 위 기준 시각을 확인하세요. 특정 종목의 매수·매도를 권하지 않으며, 투자 판단과 책임은 본인에게 있습니다. 자료: 네이버 증권, 금융투자협회 FreeSIS, 한국은행 ECOS.</div>`); }
+     <div class="desc">컴퓨터가 꺼져 있거나 인터넷이 끊기면 마지막 값에서 멈출 수 있습니다. 맨 위 기준 시각을 확인하세요. 특정 종목의 매수·매도를 권하지 않으며, 투자 판단과 책임은 본인에게 있습니다. 자료: 네이버 증권.</div>`); }
   if (e.target.closest("#t3")) return t3Sheet("value");
   if (e.target.closest("#tl")) return linesSheet();
   const mb = e.target.closest("[data-mkt]");
